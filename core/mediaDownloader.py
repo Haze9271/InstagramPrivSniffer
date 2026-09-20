@@ -107,18 +107,32 @@ def download_media(post_url, debug=False):
         LIGHT_YELLOW_EX, "Downloading..."
     )
 
+    # Stream the media to disk to avoid loading large files into memory
     r = _session.get(
-        media_url, 
+        media_url,
         headers={
             "X-IG-App-ID": "936619743392459"
-        }
+        },
+        stream=True
     )
 
     if r.status_code == 200:
         project_path = os.path.join(os.path.dirname(__file__), "..")
-        file_path = os.path.join(project_path, "InstaDownloads", file_name)
-        with open(file_path, "wb") as f:
-            f.write(r.content)
+        downloads_dir = os.path.join(project_path, "InstaDownloads")
+        os.makedirs(downloads_dir, exist_ok=True)
+        file_path = os.path.join(downloads_dir, file_name)
+
+        try:
+            # Prefer chunked streaming if supported by the response object
+            with open(file_path, "wb") as f:
+                for chunk in r.iter_bytes(chunk_size=8192):
+                    if not chunk:
+                        continue
+                    f.write(chunk)
+        except AttributeError:
+            # Fallback for response implementations without iter_bytes
+            with open(file_path, "wb") as f:
+                f.write(r.content)
 
         colorPrint(
             CYAN, f"[{get_time()}] \t",
